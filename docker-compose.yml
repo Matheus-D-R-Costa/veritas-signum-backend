@@ -1,0 +1,51 @@
+services:
+  api:
+    build: .
+    container_name: veritas_api
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - MONGODB_URI=mongodb://admin:password@mongo:27017
+      - DB_NAME=veritas_signum
+      - JWT_SECRET=change_this_to_a_secure_secret_key_in_production
+      - RUST_LOG=veritas_signum_backend=debug,tower_http=debug
+      - BITCOIN_RPC_URL=http://bitcoin:18443
+      - BITCOIN_RPC_USER=admin
+      - BITCOIN_RPC_PASSWORD=password
+    depends_on:
+      mongo:
+        condition: service_healthy
+      bitcoin:
+        condition: service_started
+
+  mongo:
+    image: mongo:6.0
+    container_name: veritas_mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  bitcoin:
+    image: ruimarinho/bitcoin-core:24
+    container_name: veritas_bitcoin
+    restart: always
+    ports:
+      - "18443:18443"
+    command: -printtoconsole -regtest=1 -rpcbind=0.0.0.0 -rpcallowip=0.0.0.0/0 -rpcuser=admin -rpcpassword=password -fallbackfee=0.0002 -txindex=1
+    volumes:
+      - bitcoin_data:/home/bitcoin/.bitcoin
+
+volumes:
+  mongo_data:
+  bitcoin_data:
