@@ -21,7 +21,11 @@ impl ProofUseCases {
         file_name: String,
         hash: String,
     ) -> Result<(), DomainError> {
-        if let Some(_) = self.proof_repository.find_by_hash(&hash).await? {
+        let mut hash_bytes = [0u8; 32];
+        hex::decode_to_slice(&hash, &mut hash_bytes)
+            .map_err(|_| DomainError::ValidationError("Invalid hash format".to_string()))?;
+
+        if let Some(_) = self.proof_repository.find_by_hash(&hash_bytes).await? {
             return Ok(());
         }
 
@@ -32,7 +36,7 @@ impl ProofUseCases {
             id: None,
             user_id: user_oid,
             file_name,
-            hash: hash.clone(),
+            hash: hash_bytes,
             status: ProofStatus::Pending,
             transaction_id: None,
             merkle_path: None,
@@ -41,13 +45,24 @@ impl ProofUseCases {
             confirmed_at: None,
         };
 
-        self.proof_repository.create(&new_proof).await?;
+        self.proof_repository.create(new_proof).await?;
 
         Ok(())
     }
 
-    pub async fn list_proofs(&self, user_id: &str) -> Result<Vec<ProofResponse>, DomainError> {
-        let proofs = self.proof_repository.find_by_user_id(user_id).await?;
+    pub async fn list_proofs(
+        &self,
+        user_id: &str,
+        page: Option<u64>,
+        limit: Option<u64>,
+    ) -> Result<Vec<ProofResponse>, DomainError> {
+        let limit = limit.unwrap_or(10);
+        let offset = page.unwrap_or(1).saturating_sub(1) * limit;
+
+        let proofs = self
+            .proof_repository
+            .find_by_user_id(user_id, Some(limit), Some(offset))
+            .await?;
         Ok(proofs.into_iter().map(ProofResponse::from).collect())
     }
 
@@ -61,9 +76,13 @@ impl ProofUseCases {
     }
 
     pub async fn verify_proof(&self, hash: &str) -> Result<ProofResponse, DomainError> {
+        let mut hash_bytes = [0u8; 32];
+        hex::decode_to_slice(hash, &mut hash_bytes)
+            .map_err(|_| DomainError::ValidationError("Invalid hash format".to_string()))?;
+
         let proof = self
             .proof_repository
-            .find_by_hash(hash)
+            .find_by_hash(&hash_bytes)
             .await?
             .ok_or(DomainError::NotFound)?;
         Ok(ProofResponse::from(proof))

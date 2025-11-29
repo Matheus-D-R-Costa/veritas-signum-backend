@@ -18,21 +18,23 @@ impl MongoUserRepository {
 
 #[async_trait]
 impl UserRepository for MongoUserRepository {
-    async fn create(&self, user: &User) -> Result<User, DomainError> {
+    async fn create(&self, mut user: User) -> Result<User, DomainError> {
         if self.find_by_email(&user.email).await?.is_some() {
             return Err(DomainError::AlreadyExists);
         }
 
         let result = self
             .collection
-            .insert_one(user, None)
+            .insert_one(&user, None)
             .await
             .map_err(|e| DomainError::DatabaseError(e.to_string()))?;
 
-        let mut created_user = user.clone();
-        created_user.id = Some(result.inserted_id.as_object_id().unwrap());
+        user.id =
+            Some(result.inserted_id.as_object_id().ok_or_else(|| {
+                DomainError::DatabaseError("Failed to get inserted ID".to_string())
+            })?);
 
-        Ok(created_user)
+        Ok(user)
     }
 
     async fn find_by_email(&self, email: &str) -> Result<Option<User>, DomainError> {

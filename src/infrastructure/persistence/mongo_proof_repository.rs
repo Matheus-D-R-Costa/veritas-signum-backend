@@ -19,21 +19,23 @@ impl MongoProofRepository {
 
 #[async_trait]
 impl ProofRepository for MongoProofRepository {
-    async fn create(&self, proof: &Proof) -> Result<Proof, DomainError> {
+    async fn create(&self, mut proof: Proof) -> Result<Proof, DomainError> {
         if self.find_by_hash(&proof.hash).await?.is_some() {
             return Err(DomainError::AlreadyExists);
         }
 
         let result = self
             .collection
-            .insert_one(proof, None)
+            .insert_one(&proof, None)
             .await
             .map_err(|e| DomainError::DatabaseError(e.to_string()))?;
 
-        let mut created_proof = proof.clone();
-        created_proof.id = Some(result.inserted_id.as_object_id().unwrap());
+        proof.id =
+            Some(result.inserted_id.as_object_id().ok_or_else(|| {
+                DomainError::DatabaseError("Failed to get inserted ID".to_string())
+            })?);
 
-        Ok(created_proof)
+        Ok(proof)
     }
 
     async fn find_by_id(&self, id: &str) -> Result<Option<Proof>, DomainError> {
@@ -46,20 +48,31 @@ impl ProofRepository for MongoProofRepository {
             .map_err(|e| DomainError::DatabaseError(e.to_string()))
     }
 
-    async fn find_by_hash(&self, hash: &str) -> Result<Option<Proof>, DomainError> {
+    async fn find_by_hash(&self, hash: &[u8; 32]) -> Result<Option<Proof>, DomainError> {
         self.collection
-            .find_one(doc! { "hash": hash }, None)
+            .find_one(doc! { "hash": mongodb::bson::Binary { subtype: mongodb::bson::spec::BinarySubtype::Generic, bytes: hash.to_vec() } }, None)
             .await
             .map_err(|e| DomainError::DatabaseError(e.to_string()))
     }
 
-    async fn find_by_user_id(&self, user_id: &str) -> Result<Vec<Proof>, DomainError> {
+    async fn find_by_user_id(
+        &self,
+        user_id: &str,
+        limit: Option<u64>,
+        offset: Option<u64>,
+    ) -> Result<Vec<Proof>, DomainError> {
         let oid = mongodb::bson::oid::ObjectId::parse_str(user_id)
             .map_err(|_| DomainError::ValidationError("Invalid User ID format".to_string()))?;
 
+        let find_options = mongodb::options::FindOptions::builder()
+            .limit(limit.map(|l| l as i64))
+            .skip(offset.map(|o| o as u64))
+            .sort(doc! { "created_at": -1 })
+            .build();
+
         let mut cursor = self
             .collection
-            .find(doc! { "user_id": oid }, None)
+            .find(doc! { "user_id": oid }, find_options)
             .await
             .map_err(|e| DomainError::DatabaseError(e.to_string()))?;
 

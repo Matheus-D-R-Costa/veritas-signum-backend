@@ -27,7 +27,7 @@ impl From<Proof> for ProofResponse {
             id: proof.id.map(|oid| oid.to_hex()).unwrap_or_default(),
             user_id: proof.user_id.to_hex(),
             file_name: proof.file_name,
-            hash: proof.hash,
+            hash: hex::encode(proof.hash),
             status: proof.status,
             transaction_id: proof.transaction_id,
             merkle_path: proof.merkle_path,

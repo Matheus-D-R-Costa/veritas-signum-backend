@@ -54,14 +54,7 @@ impl Worker {
 
         info!("Found {} pending proofs", pending_proofs.len());
 
-        let leaves: Vec<[u8; 32]> = pending_proofs
-            .iter()
-            .map(|p| {
-                let mut hash = [0u8; 32];
-                hex::decode_to_slice(&p.hash, &mut hash).expect("Invalid hash in DB");
-                hash
-            })
-            .collect();
+        let leaves: Vec<[u8; 32]> = pending_proofs.iter().map(|p| p.hash).collect();
 
         let merkle_tree = MerkleTree::<Sha256>::from_leaves(&leaves);
         let root_hex = merkle_tree.root_hex().ok_or("Failed to generate root")?;
@@ -106,7 +99,11 @@ impl Worker {
             proof.merkle_path = Some(path);
 
             if let Err(e) = self.proof_repo.update(&proof).await {
-                error!("Failed to update proof {}: {:?}", proof.hash, e);
+                error!(
+                    "Failed to update proof {}: {:?}",
+                    hex::encode(proof.hash),
+                    e
+                );
             }
         }
 

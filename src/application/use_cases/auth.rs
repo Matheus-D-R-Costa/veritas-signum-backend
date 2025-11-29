@@ -40,7 +40,7 @@ impl AuthUseCases {
             created_at: Utc::now(),
         };
 
-        let created_user = self.user_repository.create(&new_user).await?;
+        let created_user = self.user_repository.create(new_user).await?;
         let user_id = created_user.id.unwrap().to_hex();
 
         let (access_token, expires_in) = self.jwt_service.sign(&user_id)?;

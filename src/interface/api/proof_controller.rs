@@ -55,13 +55,22 @@ pub async fn upload_proof(
     Ok(StatusCode::CREATED)
 }
 
+#[derive(serde::Deserialize)]
+pub struct PaginationQuery {
+    pub page: Option<u64>,
+    pub limit: Option<u64>,
+}
+
 pub async fn list_proofs(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    axum::extract::Query(query): axum::extract::Query<PaginationQuery>,
 ) -> Result<impl IntoResponse, DomainError> {
     let use_case = ProofUseCases::new(state.proof_repo.clone());
 
-    let res = use_case.list_proofs(&claims.sub).await?;
+    let res = use_case
+        .list_proofs(&claims.sub, query.page, query.limit)
+        .await?;
     Ok((StatusCode::OK, Json(res)))
 }
 
