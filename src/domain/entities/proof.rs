@@ -1,3 +1,4 @@
+use crate::domain::types::{ProofHash, UserId};
 use chrono::{DateTime, Utc};
 use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
@@ -20,10 +21,9 @@ pub struct MerkleNode {
 pub struct Proof {
     #[serde(rename = "_id", skip_serializing_if = "Option::is_none")]
     pub id: Option<ObjectId>,
-    pub user_id: ObjectId,
+    pub user_id: UserId,
     pub file_name: String,
-    #[serde(with = "hex_or_binary")]
-    pub hash: [u8; 32],
+    pub hash: ProofHash,
     pub status: ProofStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transaction_id: Option<String>,

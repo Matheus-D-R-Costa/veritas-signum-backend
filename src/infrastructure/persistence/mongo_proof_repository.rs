@@ -1,6 +1,7 @@
 use crate::domain::entities::proof::Proof;
 use crate::domain::error::DomainError;
 use crate::domain::repositories::proof_repository::ProofRepository;
+use crate::domain::types::ProofHash;
 use async_trait::async_trait;
 use futures::stream::TryStreamExt;
 use mongodb::{Collection, Database, bson::doc};
@@ -48,9 +49,9 @@ impl ProofRepository for MongoProofRepository {
             .map_err(|e| DomainError::DatabaseError(e.to_string()))
     }
 
-    async fn find_by_hash(&self, hash: &[u8; 32]) -> Result<Option<Proof>, DomainError> {
+    async fn find_by_hash(&self, hash: &ProofHash) -> Result<Option<Proof>, DomainError> {
         self.collection
-            .find_one(doc! { "hash": mongodb::bson::Binary { subtype: mongodb::bson::spec::BinarySubtype::Generic, bytes: hash.to_vec() } }, None)
+            .find_one(doc! { "hash": mongodb::bson::Binary { subtype: mongodb::bson::spec::BinarySubtype::Generic, bytes: hash.0.to_vec() } }, None)
             .await
             .map_err(|e| DomainError::DatabaseError(e.to_string()))
     }

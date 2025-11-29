@@ -2,6 +2,7 @@ use crate::application::dtos::proof::ProofResponse;
 use crate::domain::entities::proof::{Proof, ProofStatus};
 use crate::domain::error::DomainError;
 use crate::domain::repositories::proof_repository::ProofRepository;
+use crate::domain::types::{ProofHash, UserId};
 use chrono::Utc;
 use mongodb::bson::oid::ObjectId;
 use std::sync::Arc;
@@ -24,8 +25,9 @@ impl ProofUseCases {
         let mut hash_bytes = [0u8; 32];
         hex::decode_to_slice(&hash, &mut hash_bytes)
             .map_err(|_| DomainError::ValidationError("Invalid hash format".to_string()))?;
+        let proof_hash = ProofHash::new(hash_bytes);
 
-        if let Some(_) = self.proof_repository.find_by_hash(&hash_bytes).await? {
+        if let Some(_) = self.proof_repository.find_by_hash(&proof_hash).await? {
             return Ok(());
         }
 
@@ -34,9 +36,9 @@ impl ProofUseCases {
 
         let new_proof = Proof {
             id: None,
-            user_id: user_oid,
+            user_id: UserId::new(user_oid),
             file_name,
-            hash: hash_bytes,
+            hash: proof_hash,
             status: ProofStatus::Pending,
             transaction_id: None,
             merkle_path: None,
@@ -79,10 +81,11 @@ impl ProofUseCases {
         let mut hash_bytes = [0u8; 32];
         hex::decode_to_slice(hash, &mut hash_bytes)
             .map_err(|_| DomainError::ValidationError("Invalid hash format".to_string()))?;
+        let proof_hash = ProofHash::new(hash_bytes);
 
         let proof = self
             .proof_repository
-            .find_by_hash(&hash_bytes)
+            .find_by_hash(&proof_hash)
             .await?
             .ok_or(DomainError::NotFound)?;
         Ok(ProofResponse::from(proof))

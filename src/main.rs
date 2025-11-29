@@ -25,16 +25,6 @@ use crate::infrastructure::persistence::mongo_user_repository::MongoUserReposito
 use crate::interface::routes::create_router;
 use crate::interface::state::AppState;
 
-use axum::middleware::from_fn;
-
-async fn log_middleware(
-    req: axum::http::Request<axum::body::Body>,
-    next: axum::middleware::Next,
-) -> impl axum::response::IntoResponse {
-    tracing::info!("Incoming request → {} {}", req.method(), req.uri().path());
-    next.run(req).await
-}
-
 #[tokio::main]
 async fn main() {
     dotenv().ok();
@@ -78,13 +68,12 @@ async fn main() {
     let cors = CorsLayer::permissive();
 
     let app = create_router(state)
-        .layer(from_fn(log_middleware))
         .layer(DefaultBodyLimit::max(100 * 1024 * 1024))
         .layer(
             ServiceBuilder::new()
                 .layer(TraceLayer::new_for_http())
                 .layer(TimeoutLayer::new(Duration::from_secs(10)))
-                .layer(cors)
+                .layer(cors),
         );
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 3000));

@@ -54,7 +54,7 @@ impl Worker {
 
         info!("Found {} pending proofs", pending_proofs.len());
 
-        let leaves: Vec<[u8; 32]> = pending_proofs.iter().map(|p| p.hash).collect();
+        let leaves: Vec<[u8; 32]> = pending_proofs.iter().map(|p| p.hash.0).collect();
 
         let merkle_tree = MerkleTree::<Sha256>::from_leaves(&leaves);
         let root_hex = merkle_tree.root_hex().ok_or("Failed to generate root")?;

@@ -1,6 +1,7 @@
 use crate::domain::entities::user::User;
 use crate::domain::error::DomainError;
 use crate::domain::repositories::user_repository::UserRepository;
+use crate::domain::types::UserId;
 use async_trait::async_trait;
 use mongodb::{Collection, Database, bson::doc};
 
@@ -29,10 +30,9 @@ impl UserRepository for MongoUserRepository {
             .await
             .map_err(|e| DomainError::DatabaseError(e.to_string()))?;
 
-        user.id =
-            Some(result.inserted_id.as_object_id().ok_or_else(|| {
-                DomainError::DatabaseError("Failed to get inserted ID".to_string())
-            })?);
+        user.id = Some(UserId::new(result.inserted_id.as_object_id().ok_or_else(
+            || DomainError::DatabaseError("Failed to get inserted ID".to_string()),
+        )?));
 
         Ok(user)
     }
